@@ -1,0 +1,9 @@
+Flask
+Flask-SQLAlchemy
+Flask-Login
+Flask-WTF
+Flask-Limiter
+PyMySQL
+WeasyPrint
+python-dotenv
+bleach

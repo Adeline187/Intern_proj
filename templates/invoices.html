@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+{% set active_page = 'invoices' %}
+
+{% block title %}{{ filter_title if filter_title else 'Invoices' }} - Invoice App{% endblock %}
+{% block page_title %}{{ filter_title if filter_title else 'Invoices' }}{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5 bg-bgPrimary p-5 rounded-2xl shadow-sm border border-borderColor">
+    <!-- Filters Container -->
+    <div class="flex flex-col sm:flex-row gap-4 flex-1">
+        <!-- Text Search -->
+        <div class="relative w-full sm:w-72">
+            <div class="absolute inset-y-0 left-0 flex items-center pl-4 pointer-events-none text-textSecondary">
+                <i class="fas fa-search"></i>
+            </div>
+            <input type="text" id="filterSearch" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm font-medium rounded-lg focus:ring-accent focus:border-accent block w-full pl-11 p-2.5 transition" placeholder="Search invoice # or customer...">
+        </div>
+        
+        <!-- Status Filter -->
+        <div class="w-full sm:w-48">
+            <select id="filterStatus" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm font-medium rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                <option value="all">All Statuses</option>
+                <option value="paid">✅ Paid</option>
+                <option value="draft">📄 Draft</option>
+                <option value="sent">📨 Sent</option>
+                <option value="overdue">⚠️ Overdue</option>
+            </select>
+        </div>
+        
+        <!-- Date Range Matcher -->
+        <div class="flex items-center space-x-3 w-full sm:w-auto">
+            <input type="date" id="filterDateFrom" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm font-medium rounded-lg focus:ring-accent focus:border-accent block w-full sm:w-36 p-2.5 transition" title="Date From">
+            <span class="text-textSecondary font-medium text-sm">to</span>
+            <input type="date" id="filterDateTo" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm font-medium rounded-lg focus:ring-accent focus:border-accent block w-full sm:w-36 p-2.5 transition" title="Date To">
+        </div>
+    </div>
+    
+    <!-- Action Push -->
+    <div class="flex-shrink-0 mt-2 xl:mt-0 xl:border-l xl:border-borderColor xl:pl-5">
+        <a href="{{ url_for('invoices.create_invoice') }}" class="text-white bg-accent hover:bg-accentHover focus:ring-4 focus:ring-accent/30 font-bold tracking-wide rounded-lg text-sm px-6 py-3 transition shadow-lg shadow-accent/20 flex items-center justify-center">
+            <i class="fas fa-plus mr-2"></i> Create Invoice
+        </a>
+    </div>
+</div>
+
+<div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor overflow-hidden relative">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left text-textSecondary" id="invoicesTable">
+            <thead class="text-xs text-textSecondary uppercase bg-bgSecondary border-b border-borderColor">
+                <tr>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Invoice No.</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Customer</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Issue Date</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Due Date</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider text-right">Amount</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider text-center">Status</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="invoicesBody">
+                {% for inv in invoices %}
+                <!-- Row background transitions dynamically referencing status -->
+                <tr class="invoice-row border-b border-borderColor transition-all duration-200 {% if inv.status == 'Overdue' %}bg-red-100 hover:bg-red-200 dark:bg-red-900/30 dark:border-red-800/50 dark:hover:bg-red-900/50{% else %}bg-bgPrimary hover:bg-bgSecondary{% endif %}" 
+                    data-search="{{ inv.invoice_number | lower }} {{ inv.customer.name | lower if inv.customer else '' }}"
+                    data-status="{{ inv.status | lower }}"
+                    data-date="{{ inv.issue_date.strftime('%Y-%m-%d') }}">
+                    
+                    <td class="px-6 py-4 font-bold whitespace-nowrap">
+                        <a href="{{ url_for('invoices.view_invoice', id=inv.id) }}" class="text-accent hover:text-accentHover hover:underline transition flex items-center">
+                            {{ inv.invoice_number }}
+                        </a>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-textPrimary">{{ inv.customer.name if inv.customer else 'Unknown File' }}</div>
+                        <div class="text-xs text-textSecondary mt-0.5 truncate max-w-[200px]">{{ inv.customer.email if inv.customer else '' }}</div>
+                    </td>
+                    <td class="px-6 py-4 font-medium">
+                        {{ inv.issue_date.strftime('%b %d, %Y') }}
+                    </td>
+                    
+                    <!-- Highly visible overdue date -->
+                    <td class="px-6 py-4 font-medium {% if inv.status == 'Overdue' %}text-red-600 dark:text-red-400 font-bold tracking-wide{% endif %}">
+                        {{ inv.due_date.strftime('%b %d, %Y') }}
+                    </td>
+                    
+                    <td class="px-6 py-4 font-bold text-textPrimary text-right whitespace-nowrap text-base">
+                        ${{ "%.2f"|format(inv.total) }}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        {% if inv.status == 'Paid' %}
+                            <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-green-500/20 dark:text-green-400 border border-green-200 dark:border-green-800/50 shadow-sm"><i class="fas fa-check mr-1"></i> Paid</span>
+                        {% elif inv.status == 'Overdue' %}
+                            <span class="bg-red-100 text-red-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-red-500/20 dark:text-red-400 border border-red-200 dark:border-red-800/50 shadow-sm flex items-center justify-center w-max mx-auto"><i class="fas fa-exclamation-circle mr-1"></i> Overdue</span>
+                        {% elif inv.status == 'Draft' %}
+                            <span class="bg-gray-100 text-gray-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-600 shadow-sm">Draft</span>
+                        {% elif inv.status == 'Sent' %}
+                            <span class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-blue-500/20 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50 shadow-sm"><i class="fas fa-paper-plane mr-1 text-[10px]"></i> Sent</span>
+                        {% else %}
+                            <span class="bg-gray-100 text-gray-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-gray-700 dark:text-gray-300">{{ inv.status }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-6 py-4 text-right space-x-3 whitespace-nowrap flex justify-end items-center">
+                        <!-- Bidirectional Status Toggle Action Button -->
+                        <button onclick="toggleStatus({{ inv.id }})" class="{% if inv.status == 'Paid' %}text-yellow-600 dark:text-yellow-500 hover:text-yellow-800 hover:bg-yellow-50 dark:hover:bg-yellow-900/20{% else %}text-green-600 dark:text-green-500 hover:text-green-800 hover:bg-green-50 dark:hover:bg-green-900/20{% endif %} transition p-1.5 rounded-lg block" title="{% if inv.status == 'Paid' %}Revert to Pending Draft{% else %}Mark as Fulfilled{% endif %}">
+                            <i class="fas {% if inv.status == 'Paid' %}fa-undo{% else %}fa-check-circle{% endif %} text-lg"></i>
+                        </button>
+                        <a href="{{ url_for('invoices.edit_invoice', id=inv.id) }}" class="text-blue-600 dark:text-blue-500 hover:text-blue-800 transition p-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 block" title="Edit Invoice Details">
+                            <i class="fas fa-edit text-lg"></i>
+                        </a>
+                        <button onclick="deleteInvoice({{ inv.id }})" class="text-red-600 dark:text-red-500 hover:text-red-800 transition p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 block" title="Delete Invoice Document">
+                            <i class="fas fa-trash-alt text-lg"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr id="emptyStateRow">
+                    <td colspan="7" class="px-6 py-20 text-center text-textSecondary">
+                        <div class="flex flex-col items-center justify-center">
+                            <i class="fas fa-file-invoice-dollar text-6xl mb-6 text-gray-300 dark:text-gray-600"></i>
+                            <p class="text-xl font-bold text-textPrimary tracking-tight">No invoices found</p>
+                            <p class="text-sm mt-2 mb-8 max-w-sm mx-auto leading-relaxed text-textSecondary font-medium">You haven't generated any invoices yet. Create your first document to populate this view.</p>
+                            <a href="{{ url_for('invoices.create_invoice') }}" class="px-6 py-3 bg-accent text-white font-bold tracking-wide rounded-xl hover:bg-accentHover shadow-xl transition shadow-accent/20">
+                                <i class="fas fa-plus mr-2"></i> Create Invoice
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- Live JS Search Empty State Fallback -->
+        <div id="noResultsRow" class="hidden px-6 py-16 text-center text-textSecondary w-full bg-bgPrimary">
+            <div class="flex items-center justify-center flex-col">
+                <i class="fas fa-filter text-4xl mb-4 text-gray-300 dark:text-gray-600 opacity-80"></i>
+                <p class="text-lg text-textPrimary font-bold tracking-tight">No invoices match your logical filters.</p>
+                <button onclick="clearFilters()" class="mt-4 text-accent hover:text-accentHover text-sm font-bold tracking-wide underline transition">Clear All Filters</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Custom Confirm Delete Modal Background Frame -->
+<div id="confirmDeleteModal" tabindex="-1" class="fixed inset-0 z-[120] hidden bg-black bg-opacity-60 flex items-center justify-center backdrop-blur-sm transition-opacity">
+    <div class="relative w-full max-w-md bg-bgPrimary rounded-2xl shadow-2xl p-6 text-center transform scale-100 transition-transform border border-borderColor">
+        <div class="flex justify-center mb-4">
+            <div class="w-16 h-16 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
+                <i class="fas fa-exclamation-triangle text-red-600 dark:text-red-500 text-3xl"></i>
+            </div>
+        </div>
+        <h3 class="mb-2 text-xl font-black text-textPrimary uppercase tracking-tight">Confirm Deletion</h3>
+        <p class="text-textSecondary mb-8 font-medium text-sm">Are you completely sure you want to delete this invoice? All associated line items will also be permanently destroyed. This action cannot be reverted.</p>
+        <div class="flex justify-center flex-row-reverse items-center gap-4">
+            <button id="confirmDeleteBtn" type="button" class="text-white bg-red-600 hover:bg-red-700 font-bold rounded-xl text-sm px-6 py-3.5 shadow-lg shadow-red-500/30 transition cursor-pointer flex-1">Yes, Delete</button>
+            <button id="cancelDeleteBtn" type="button" class="text-textPrimary bg-bgSecondary border border-borderColor hover:bg-gray-200 dark:hover:bg-gray-700 font-bold rounded-xl text-sm px-6 py-3.5 transition cursor-pointer flex-1">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Advanced Frontend List Matrix
+    const searchInput = document.getElementById('filterSearch');
+    const statusSelect = document.getElementById('filterStatus');
+    const dateFrom = document.getElementById('filterDateFrom');
+    const dateTo = document.getElementById('filterDateTo');
+    const rows = document.querySelectorAll('.invoice-row');
+    const noResults = document.getElementById('noResultsRow');
+
+    function applyFilters() {
+        const searchTerm = searchInput.value.toLowerCase().trim();
+        const statusFilter = statusSelect.value.toLowerCase();
+        const dFrom = dateFrom.value;
+        const dTo = dateTo.value;
+        
+        let visibleCount = 0;
+        
+        rows.forEach(row => {
+            let show = true;
+            
+            // Text Search
+            const searchableText = row.getAttribute('data-search');
+            if (searchTerm && !searchableText.includes(searchTerm)) show = false;
+            
+            // Accurate Component Logic
+            const rowStatus = row.getAttribute('data-status');
+            if (statusFilter !== 'all') {
+                if (rowStatus !== statusFilter) show = false;
+            }
+            
+            // ISO Date Filter
+            const rowDate = row.getAttribute('data-date'); 
+            if (dFrom && rowDate < dFrom) show = false;
+            if (dTo && rowDate > dTo) show = false;
+            
+            if (show) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        // Regulate DOM displays seamlessly
+        const emptyState = document.getElementById('emptyStateRow');
+        if (emptyState) emptyState.style.display = 'none';
+        
+        if (visibleCount === 0 && rows.length > 0) {
+            noResults.style.display = 'flex';
+        } else {
+            noResults.style.display = 'none';
+        }
+    }
+
+    function clearFilters() {
+        searchInput.value = '';
+        statusSelect.value = 'all';
+        dateFrom.value = '';
+        dateTo.value = '';
+        applyFilters();
+    }
+
+    // Attach native reactive input mechanics
+    searchInput.addEventListener('input', applyFilters);
+    statusSelect.addEventListener('change', applyFilters);
+    dateFrom.addEventListener('change', applyFilters);
+    dateTo.addEventListener('change', applyFilters);
+
+    // Dynamic Central Delete Modals Mapping
+    let deleteTargetId = null;
+
+    function deleteInvoice(id) {
+        deleteTargetId = id;
+        document.getElementById('confirmDeleteModal').classList.remove('hidden');
+    }
+
+    document.getElementById('cancelDeleteBtn').addEventListener('click', () => {
+        document.getElementById('confirmDeleteModal').classList.add('hidden');
+        deleteTargetId = null;
+    });
+
+    document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+        if (!deleteTargetId) return;
+        document.getElementById('confirmDeleteModal').classList.add('hidden');
+        showLoading();
+        try {
+            const res = await fetch(`/invoices/${deleteTargetId}/delete`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                window.location.reload();
+            } else {
+                showToast(data.message, 'error');
+            }
+        } catch (e) {
+            showToast('Network fault encountered while attempting deletion via Modal', 'error');
+        } finally {
+            hideLoading();
+            deleteTargetId = null;
+        }
+    });
+
+    // Unified Toggling Logic interacting asynchronously cleanly
+    async function toggleStatus(id) {
+        showLoading();
+        try {
+            const res = await fetch(`/invoices/${id}/status`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                window.location.reload();
+            } else {
+                showToast(data.message, 'error');
+            }
+        } catch (e) {
+            showToast('Network fault encountered while executing status inversion', 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+</script>
+{% endblock %}

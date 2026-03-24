@@ -1,0 +1,323 @@
+{% extends "base.html" %}
+{% set active_page = 'invoices' %}
+
+{% block title %}Create Invoice - Invoice App{% endblock %}
+{% block page_title %}Create New Invoice{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto pb-12">
+    <form id="createInvoiceForm" class="space-y-6">
+        <!-- Document Header -->
+        <div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6 md:p-8">
+            <div class="flex flex-col md:flex-row justify-between gap-8 mb-4">
+                
+                <!-- Customer Selection -->
+                <div class="w-full md:w-1/2">
+                    <h3 class="text-lg font-bold text-textPrimary mb-4">Bill To</h3>
+                    <div>
+                        <select id="customer_id" name="customer_id" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" required onchange="fetchCustomerDetails()">
+                            <option value="" disabled selected>Select an existing customer...</option>
+                            {% for c in customers %}
+                            <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <!-- Dynamic Readonly Details Card (Hidden initially) -->
+                    <div id="customerDetailsCard" class="mt-4 p-5 bg-bgSecondary border border-borderColor rounded-xl hidden transition-all">
+                        <p id="cDetailName" class="font-bold text-textPrimary text-lg"></p>
+                        <p id="cDetailEmail" class="text-sm text-textSecondary mt-1 font-medium"></p>
+                        <p id="cDetailAddress" class="text-sm text-textSecondary mt-2"></p>
+                        <p id="cDetailGST" class="text-xs font-bold text-textSecondary mt-4 uppercase tracking-wider"></p>
+                    </div>
+                </div>
+                
+                <!-- Invoice Meta Details -->
+                <div class="w-full md:w-1/3 space-y-5">
+                    <div>
+                        <label class="block mb-2 text-xs font-bold text-textSecondary uppercase tracking-wider">Invoice Number</label>
+                        <input type="text" id="invoice_number" name="invoice_number" value="{{ next_invoice_number }}" class="bg-bgSecondary border border-borderColor text-textPrimary font-bold text-md rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition uppercase" required>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-xs font-bold text-textSecondary uppercase tracking-wider">Issue Date</label>
+                        <input type="date" id="issue_date" name="issue_date" value="{{ today }}" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" required>
+                    </div>
+                    <div>
+                        <label class="block mb-2 text-xs font-bold text-textSecondary uppercase tracking-wider">Due Date</label>
+                        <input type="date" id="due_date" name="due_date" value="{{ today }}" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" required>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Line Items Section -->
+        <div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6 md:p-8">
+            <h3 class="text-lg font-bold text-textPrimary mb-6 flex items-center">
+                <i class="fas fa-list-ul mr-2 text-accent"></i> Line Items
+            </h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-left text-textPrimary mb-4">
+                    <thead class="text-xs text-textSecondary uppercase bg-bgSecondary border border-borderColor rounded-t-lg">
+                        <tr>
+                            <th class="px-4 py-4 min-w-[250px] font-bold tracking-wider">Description</th>
+                            <th class="px-4 py-4 w-28 font-bold tracking-wider text-center">Qty</th>
+                            <th class="px-4 py-4 w-36 font-bold tracking-wider text-right">Unit Price ($)</th>
+                            <th class="px-4 py-4 w-36 font-bold tracking-wider text-right">Amount ($)</th>
+                            <th class="px-3 py-4 w-12 text-center"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="lineItemsBody">
+                        <!-- Initial Interactive Row -->
+                        <tr class="line-item-row group border-b border-borderColor hover:bg-bgSecondary transition-colors">
+                            <td class="px-2 py-3">
+                                <input type="text" class="item-desc w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-textPrimary" placeholder="Enter item description" required>
+                            </td>
+                            <td class="px-2 py-3">
+                                <input type="number" min="0.01" step="0.01" class="item-qty w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-center text-textPrimary" value="1" required oninput="calculateRow(this)">
+                            </td>
+                            <td class="px-2 py-3">
+                                <input type="number" min="0" step="0.01" class="item-price w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-right text-textPrimary" value="0.00" required oninput="calculateRow(this)">
+                            </td>
+                            <td class="px-4 py-3 text-right font-semibold text-textPrimary">
+                                $<span class="item-amount">0.00</span>
+                            </td>
+                            <td class="px-2 py-3 text-center">
+                                <button type="button" onclick="removeRow(this)" class="text-gray-400 hover:text-red-500 transition-colors p-2" title="Remove Item"><i class="fas fa-times"></i></button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <button type="button" onclick="addRow()" class="mt-2 text-sm font-bold text-accent hover:text-accentHover transition flex items-center px-4 py-2 hover:bg-accent hover:bg-opacity-10 rounded-lg">
+                <i class="fas fa-plus-circle mr-2 text-lg"></i> Add New Row
+            </button>
+            
+            <!-- Summary Mathematical Calculations -->
+            <div class="flex justify-end pt-6 border-t border-borderColor mt-8">
+                <div class="w-full md:w-1/2 lg:w-1/3 bg-bgSecondary border border-borderColor rounded-xl p-5 space-y-4">
+                    <div class="flex justify-between items-center text-sm font-semibold text-textSecondary">
+                        <span>Subtotal</span>
+                        <span class="text-textPrimary">$<span id="summary-subtotal">0.00</span></span>
+                    </div>
+                    <div class="space-y-3 pt-2">
+                        <div class="flex justify-between items-center text-sm font-semibold text-textSecondary">
+                            <span class="mr-3 text-xs tracking-wider uppercase">GST Rate</span>
+                            <select id="tax_rate" class="w-24 bg-bgPrimary border border-borderColor text-textPrimary rounded-lg focus:ring-accent focus:border-accent px-2 py-1.5 text-center font-bold shadow-inner" onchange="calculateTotals()">
+                                <option value="0">0%</option>
+                                <option value="5">5%</option>
+                                <option value="12">12%</option>
+                                <option value="18">18%</option>
+                                <option value="28">28%</option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between items-center text-sm font-semibold text-textSecondary">
+                            <span class="mr-3 text-xs tracking-wider uppercase">Tax Type</span>
+                            <select id="tax_type" class="w-32 bg-bgPrimary border border-borderColor text-textPrimary rounded-lg focus:ring-accent focus:border-accent px-2 py-1.5 font-bold shadow-inner" onchange="calculateTotals()">
+                                <option value="exclusive" selected>Exclusive</option>
+                                <option value="inclusive">Inclusive</option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between items-center text-sm font-semibold text-textSecondary">
+                            <span class="mr-3 text-xs tracking-wider uppercase">GST Type</span>
+                            <select id="gst_type" class="w-32 bg-bgPrimary border border-borderColor text-textPrimary rounded-lg focus:ring-accent focus:border-accent px-2 py-1.5 font-bold shadow-inner">
+                                <option value="cgst_sgst" selected>CGST/SGST</option>
+                                <option value="igst">IGST</option>
+                            </select>
+                        </div>
+                        <div class="flex justify-between items-center text-sm font-semibold text-textSecondary pt-2 border-t border-borderColor/50">
+                            <span class="text-xs tracking-wider uppercase">Computed Tax</span>
+                            <span class="text-textPrimary font-bold text-opacity-90">$<span id="summary-tax">0.00</span></span>
+                        </div>
+                    </div>
+                    <div class="flex justify-between items-center pt-4 border-t border-borderColor mt-2 text-xl font-black text-textPrimary tracking-tight">
+                        <span class="uppercase text-sm tracking-wider">Grand Total</span>
+                        <span class="text-accent">$<span id="summary-total">0.00</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Notes & Footer Commands -->
+        <div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6 md:p-8">
+            <h3 class="text-xs font-bold text-textSecondary mb-3 uppercase tracking-widest"><i class="fas fa-sticky-note mr-1"></i> Customer Notes & Payment Terms</h3>
+            <textarea id="notes" rows="3" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-4 transition mb-6 shadow-inner" placeholder="E.g. Thank you for your business. Please finalize payment within 15 days via wire transfer..."></textarea>
+            
+            <!-- Buttons Interface -->
+            <div class="flex justify-end items-center space-x-4 border-t border-borderColor pt-6">
+                <a href="{{ url_for('index') }}" class="text-textSecondary bg-transparent border-0 hover:bg-bgSecondary font-semibold rounded-lg text-sm px-6 py-3 transition text-center cursor-pointer">Discard Draft</a>
+                <button type="submit" class="text-white bg-accent hover:bg-accentHover font-bold rounded-lg text-sm px-8 py-3 transition shadow-lg shadow-accent/30 flex items-center cursor-pointer">
+                    <i class="fas fa-paper-plane mr-2"></i> Create Invoice
+                </button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Scripts ensuring reactive mathematical features -->
+<script>
+    // Asynchronous backend fetch of targeted customer data
+    async function fetchCustomerDetails() {
+        const id = document.getElementById('customer_id').value;
+        if (!id) return;
+        
+        try {
+            const res = await fetch(`/customers/${id}/details`, {
+                headers: { 'Accept': 'application/json' }
+            });
+            if (!res.ok) throw new Error("Could not load customer details");
+            const data = await res.json();
+            
+            // Format HTML
+            const card = document.getElementById('customerDetailsCard');
+            document.getElementById('cDetailName').innerText = data.name;
+            document.getElementById('cDetailEmail').innerText = data.email ? `${data.email} | ${data.phone || ''}` : (data.phone || '');
+            document.getElementById('cDetailAddress').innerText = data.address || 'No billing address provided on file.';
+            document.getElementById('cDetailGST').innerText = data.gst_number ? `TAX ID: ${data.gst_number}` : '';
+            
+            // Show Card Smoothly
+            card.classList.remove('hidden');
+        } catch (e) {
+            showToast(e.message, 'error');
+        }
+    }
+
+    // Single-Row DOM Mathematical computation
+    function calculateRow(element) {
+        const row = element.closest('tr');
+        const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+        const price = parseFloat(row.querySelector('.item-price').value) || 0;
+        const amount = qty * price;
+        // Inject
+        row.querySelector('.item-amount').textContent = amount.toFixed(2);
+        
+        // Trigger Full Recalculate Process
+        calculateTotals();
+    }
+
+    // Global Aggregate Mathematical calculations rendering
+    function calculateTotals() {
+        let subtotal = 0;
+        document.querySelectorAll('.item-amount').forEach(el => {
+            subtotal += parseFloat(el.textContent) || 0;
+        });
+        
+        const taxRate = parseFloat(document.getElementById('tax_rate').value) || 0;
+        const taxType = document.getElementById('tax_type').value;
+        const taxDecimal = taxRate / 100;
+        
+        let taxAmount = 0;
+        let total = 0;
+        
+        if (taxType === 'inclusive') {
+            taxAmount = subtotal - (subtotal / (1 + taxDecimal));
+            total = subtotal;
+        } else {
+            taxAmount = subtotal * taxDecimal;
+            total = subtotal + taxAmount;
+        }
+        
+        document.getElementById('summary-subtotal').textContent = subtotal.toFixed(2);
+        document.getElementById('summary-tax').textContent = taxAmount.toFixed(2);
+        document.getElementById('summary-total').textContent = total.toFixed(2);
+    }
+
+    // Dynamic Elements Addition
+    function addRow() {
+        const tbody = document.getElementById('lineItemsBody');
+        const templateHTML = `
+            <tr class="line-item-row group border-b border-borderColor hover:bg-bgSecondary transition-colors">
+                <td class="px-2 py-3">
+                    <input type="text" class="item-desc w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-textPrimary" placeholder="Enter item description" required>
+                </td>
+                <td class="px-2 py-3">
+                    <input type="number" min="0.01" step="0.01" class="item-qty w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-center text-textPrimary" value="1" required oninput="calculateRow(this)">
+                </td>
+                <td class="px-2 py-3">
+                    <input type="number" min="0" step="0.01" class="item-price w-full bg-transparent border-0 border-b border-dashed border-gray-300 dark:border-gray-600 focus:border-accent focus:ring-0 px-2 py-2 text-right text-textPrimary" value="0.00" required oninput="calculateRow(this)">
+                </td>
+                <td class="px-4 py-3 text-right font-semibold text-textPrimary">
+                    $<span class="item-amount">0.00</span>
+                </td>
+                <td class="px-2 py-3 text-center">
+                    <button type="button" onclick="removeRow(this)" class="text-gray-400 hover:text-red-500 transition-colors p-2" title="Remove Item"><i class="fas fa-times"></i></button>
+                </td>
+            </tr>
+        `;
+        tbody.insertAdjacentHTML('beforeend', templateHTML);
+    }
+
+    // Reversible Dynamics
+    function removeRow(btn) {
+        const tbody = document.getElementById('lineItemsBody');
+        if (tbody.querySelectorAll('.line-item-row').length <= 1) {
+            showToast('An invoice must have at least one line item', 'warning');
+            return;
+        }
+        btn.closest('tr').remove();
+        calculateTotals();
+    }
+
+    // Robust JSON submission of deeply structured data mimicking an API Call
+    document.getElementById('createInvoiceForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const customer_id = document.getElementById('customer_id').value;
+        if(!customer_id) {
+            showToast('Please select a customer for this invoice', 'error');
+            return;
+        }
+
+        // Aggregate complex array mapping
+        const items = [];
+        document.querySelectorAll('.line-item-row').forEach(row => {
+            const desc = row.querySelector('.item-desc').value;
+            const qty = row.querySelector('.item-qty').value;
+            const price = row.querySelector('.item-price').value;
+            
+            items.push({
+                description: desc,
+                quantity: parseFloat(qty),
+                unit_price: parseFloat(price)
+            });
+        });
+        
+        // Assemble Top-Level HTTP payload structured body
+        const payload = {
+            customer_id: parseInt(customer_id),
+            invoice_number: document.getElementById('invoice_number').value,
+            issue_date: document.getElementById('issue_date').value,
+            due_date: document.getElementById('due_date').value,
+            tax_rate: parseFloat(document.getElementById('tax_rate').value) || 0,
+            tax_type: document.getElementById('tax_type').value,
+            gst_type: document.getElementById('gst_type').value,
+            notes: document.getElementById('notes').value,
+            items: items
+        };
+        
+        showLoading();
+        try {
+            const res = await fetch('{{ url_for("invoices.create_invoice") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            
+            if (res.status === 201 || data.success) {
+                // Return gracefully back to home context upon generating Invoice
+                window.location.href = data.redirect_url;
+            } else {
+                showToast(data.message || 'Error creating invoice', 'error');
+            }
+        } catch (e) {
+            showToast('A network error effectively disconnected the submission process', 'error');
+        } finally {
+            hideLoading();
+        }
+    });
+</script>
+{% endblock %}

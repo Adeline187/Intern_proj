@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Invoice App{% endblock %}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <!-- Tailwind CSS injected via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    
+    <script>
+        // Configure Tailwind to map custom CSS variables to theme colors
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        bgPrimary: 'var(--bg-primary)',
+                        bgSecondary: 'var(--bg-secondary)',
+                        textPrimary: 'var(--text-primary)',
+                        textSecondary: 'var(--text-secondary)',
+                        borderColor: 'var(--border-color)',
+                        accent: 'var(--accent)',
+                        accentHover: 'var(--accent-hover)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* CSS Variables for Dark Theme toggling */
+        :root {
+            --bg-primary: #ffffff;
+            --bg-secondary: #f3f4f6; /* gray-100 */
+            --text-primary: #111827; /* gray-900 */
+            --text-secondary: #4b5563; /* gray-600 */
+            --border-color: #e5e7eb; /* gray-200 */
+            --accent: #2563eb; /* blue-600 */
+            --accent-hover: #1d4ed8; /* blue-700 */
+        }
+        .dark {
+            --bg-primary: #1f2937; /* gray-800 */
+            --bg-secondary: #111827; /* gray-900 */
+            --text-primary: #f9fafb; /* gray-50 */
+            --text-secondary: #9ca3af; /* gray-400 */
+            --border-color: #374151; /* gray-700 */
+            --accent: #3b82f6; /* blue-500 */
+            --accent-hover: #60a5fa; /* blue-400 */
+        }
+        body {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        /* Custom scrollbar matching dark theme */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+    </style>
+</head>
+<body class="antialiased overflow-x-hidden transition-colors duration-200">
+
+    <!-- Loading Spinner Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 z-[100] flex items-center justify-center bg-black bg-opacity-60 hidden transition-opacity">
+        <div class="flex flex-col items-center">
+            <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-accent"></div>
+            <p class="mt-4 text-white font-medium tracking-wide">Loading...</p>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container (managed by JS) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[90] flex flex-col space-y-3"></div>
+
+    <div class="flex h-screen overflow-hidden">
+        
+        {% if current_user.is_authenticated %}
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar-transition absolute z-20 flex-shrink-0 w-64 h-full bg-bgPrimary border-r border-borderColor md:relative transform -translate-x-full md:translate-x-0 shadow-lg md:shadow-none">
+            <div class="h-full flex flex-col">
+                <!-- Brand / Logo -->
+                <div class="flex items-center justify-between px-5 h-16 border-b border-borderColor">
+                    <span class="text-xl font-bold font-semibold tracking-wider text-accent uppercase">
+                        <i class="fas fa-file-invoice mr-2"></i> Invoicer
+                    </span>
+                    <button onclick="toggleSidebar()" class="md:hidden text-textSecondary hover:text-textPrimary focus:outline-none">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                
+                <!-- Sidebar Links -->
+                {% set active_page = active_page|default('dashboard') %}
+                <nav class="flex-1 px-3 py-6 overflow-y-auto space-y-2">
+                    <a href="{{ url_for('index') }}" class="flex items-center px-4 py-3 rounded-xl transition-all font-medium {% if active_page == 'dashboard' %}bg-accent text-white shadow-md shadow-accent/30{% else %}text-textSecondary hover:bg-bgSecondary hover:text-textPrimary{% endif %}">
+                        <i class="fas fa-chart-pie w-6 h-6 flex items-center justify-center"></i>
+                        <span class="ml-3">Dashboard</span>
+                    </a>
+                    <a href="{{ url_for('invoices.list_invoices') }}" class="flex items-center px-4 py-3 rounded-xl transition-all font-medium {% if active_page == 'invoices' %}bg-accent text-white shadow-md shadow-accent/30{% else %}text-textSecondary hover:bg-bgSecondary hover:text-textPrimary{% endif %}">
+                        <i class="fas fa-file-invoice-dollar w-6 h-6 flex items-center justify-center"></i>
+                        <span class="ml-3">Invoices</span>
+                    </a>
+                    <a href="{{ url_for('customers.list_customers') }}" class="flex items-center px-4 py-3 rounded-xl transition-all font-medium {% if active_page == 'customers' %}bg-accent text-white shadow-md shadow-accent/30{% else %}text-textSecondary hover:bg-bgSecondary hover:text-textPrimary{% endif %}">
+                        <i class="fas fa-users w-6 h-6 flex items-center justify-center"></i>
+                        <span class="ml-3">Customers</span>
+                    </a>
+                    <a href="{{ url_for('reports.reports') }}" class="flex items-center px-4 py-3 rounded-xl transition-all font-medium {% if active_page == 'reports' %}bg-accent text-white shadow-md shadow-accent/30{% else %}text-textSecondary hover:bg-bgSecondary hover:text-textPrimary{% endif %}">
+                        <i class="fas fa-chart-line w-6 h-6 flex items-center justify-center"></i>
+                        <span class="ml-3">Reports</span>
+                    </a>
+                </nav>
+            </div>
+        </aside>
+        {% endif %}
+
+        <!-- Main Content Area -->
+        <div class="flex flex-col flex-1 w-full overflow-hidden relative">
+            
+            {% if current_user.is_authenticated %}
+            <!-- Mobile Dark Background Overlay when sidebar is open -->
+            <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-10 hidden md:hidden"></div>
+            
+            <!-- Top Navbar -->
+            <header class="w-full bg-bgPrimary border-b border-borderColor shadow-sm h-16 flex justify-between items-center px-4 sm:px-6 lg:px-8 z-10">
+                <div class="flex items-center">
+                    <button onclick="toggleSidebar()" class="text-textSecondary hover:text-accent rounded-lg focus:outline-none md:hidden p-2">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                    <h1 class="ml-4 text-lg font-semibold text-textPrimary md:ml-0 hidden sm:block">{% block page_title %}Overview{% endblock %}</h1>
+                </div>
+                
+                <div class="flex items-center space-x-5">
+                    <!-- Theme Toggle -->
+                    <button onclick="toggleTheme()" class="text-textSecondary hover:text-accent transition-colors focus:outline-none p-2 rounded-full hover:bg-bgSecondary">
+                        <i class="fas fa-moon dark:hidden text-lg"></i>
+                        <i class="fas fa-sun hidden dark:block text-lg"></i>
+                    </button>
+
+                    <!-- User Profile & Avatar -->
+                    <div class="flex items-center group relative cursor-pointer gap-x-3 bg-bgSecondary px-3 py-1.5 rounded-full border border-borderColor hover:border-accent transition-colors">
+                        <div class="hidden sm:flex flex-col text-right">
+                            <span class="text-sm font-semibold text-textPrimary leading-none">{{ current_user.name }}</span>
+                            <span class="text-xs text-textSecondary mt-1 leading-none">{{ current_user.email }}</span>
+                        </div>
+                        <div class="w-8 h-8 rounded-full bg-accent text-white flex items-center justify-center font-bold text-sm shadow-sm ring-2 ring-white dark:ring-gray-800">
+                            {{ current_user.name[:1] | upper }}
+                        </div>
+                        
+                        <!-- Mini Dropdown -->
+                        <div class="absolute right-0 top-full mt-2 w-48 bg-bgPrimary rounded-xl shadow-lg border border-borderColor opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
+                            <div class="py-2">
+                                <a href="#" class="block px-4 py-2 text-sm text-textPrimary hover:bg-bgSecondary hover:text-accent"><i class="fas fa-user-circle mr-2 w-4"></i> Profile</a>
+                                <a href="#" class="block px-4 py-2 text-sm text-textPrimary hover:bg-bgSecondary hover:text-accent"><i class="fas fa-cog mr-2 w-4"></i> Settings</a>
+                                <div class="border-t border-borderColor my-1"></div>
+                                <a href="{{ url_for('auth.logout') }}" class="block px-4 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 font-medium"><i class="fas fa-sign-out-alt mr-2 w-4"></i> Logout</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+            {% else %}
+            <!-- Floating Theme Toggle for Unauthenticated pages -->
+            <button onclick="toggleTheme()" class="absolute top-4 right-4 text-textSecondary hover:text-accent transition-colors p-2 rounded-full hover:bg-bgPrimary bg-white dark:bg-gray-800 shadow-sm border border-borderColor z-50">
+                <i class="fas fa-moon dark:hidden"></i>
+                <i class="fas fa-sun hidden dark:block"></i>
+            </button>
+            {% endif %}
+
+            <!-- Scrollable Content -->
+            <main class="flex-1 overflow-x-hidden overflow-y-auto custom-scrollbar {% if current_user.is_authenticated %}p-4 sm:p-6 lg:p-8{% endif %} relative">
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+
+    <!-- Global Interactivity Scripts -->
+    <script>
+        // Sidebar Toggle for Mobile Devices
+        const sidebar = document.getElementById('sidebar');
+        const overlay = document.getElementById('sidebar-overlay');
+        
+        function toggleSidebar() {
+            if(sidebar) {
+                sidebar.classList.toggle('-translate-x-full');
+                if(overlay) {
+                    overlay.classList.toggle('hidden');
+                }
+            }
+        }
+
+        // Theme Toggle using standard dark class
+        function toggleTheme() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                html.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        // Apply Theme on load to match saved states or system preferences
+        if (localStorage.getItem('theme') === 'light' || (!('theme' in localStorage) && !window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
+        }
+
+        // Loading Overlay System
+        function showLoading() {
+            const loader = document.getElementById('loading-overlay');
+            if(loader) loader.classList.remove('hidden');
+        }
+        function hideLoading() {
+            const loader = document.getElementById('loading-overlay');
+            if(loader) loader.classList.add('hidden');
+        }
+
+        // Toast Notification System
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            
+            const toast = document.createElement('div');
+            
+            // Apply contextual colors & icon
+            let bgColor, iconClass;
+            if (type === 'error' || type === 'danger') {
+                bgColor = 'text-white bg-red-600 dark:bg-red-700 font-semibold';
+                iconClass = 'fa-exclamation-circle text-xl';
+            } else if (type === 'warning') {
+                bgColor = 'text-white bg-yellow-500 dark:bg-yellow-600 font-semibold';
+                iconClass = 'fa-exclamation-triangle text-xl';
+            } else {
+                bgColor = 'text-white bg-green-500 dark:bg-green-600 font-semibold';
+                iconClass = 'fa-check-circle text-xl';
+            }
+            
+            toast.className = `flex flex-row items-center justify-between w-full max-w-sm px-4 py-4 rounded-xl shadow-2xl transform transition-all duration-300 translate-x-full opacity-0 ${bgColor} border-2 border-transparent`;
+            
+            toast.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <i class="fas ${iconClass} flex-shrink-0"></i>
+                    <div class="text-sm font-medium tracking-wide leading-tight">${message}</div>
+                </div>
+                <button type="button" class="flex-shrink-0 ml-4 rounded-full p-1.5 ring-2 ring-transparent hover:bg-black/10 focus:outline-none transition-colors" onclick="this.parentElement.remove()">
+                    <span class="sr-only">Close</span>
+                    <i class="fas fa-times w-4 h-4 text-center"></i>
+                </button>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Force reflow and animate in from Right
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+            
+            // Auto remove after 4.5 seconds
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-4');
+                setTimeout(() => toast.remove(), 300);
+            }, 4500);
+        }
+
+        // Map Flask Flashed Messages to JS Toasts automatically on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            // Read backend template flash messages
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        // Using tojson to properly dump string literals preventing injection syntax breaks
+                        showToast({{ message | tojson }}, {{ category | tojson }});
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        });
+        // ── Global CSRF injection for all fetch() POST/PUT/DELETE calls ──────
+        const _csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        const _origFetch = window.fetch;
+        window.fetch = function(url, opts = {}) {
+            const method = (opts.method || 'GET').toUpperCase();
+            if (_csrfToken && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+                opts.headers = Object.assign({}, opts.headers, { 'X-CSRFToken': _csrfToken });
+            }
+            return _origFetch.call(this, url, opts);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,357 @@
+{% extends "base.html" %}
+{% set active_page = 'customers' %}
+
+{% block title %}Customers - Invoice App{% endblock %}
+{% block page_title %}Customers{% endblock %}
+
+{% block content %}
+<div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div class="relative w-full sm:w-96 shadow-sm">
+        <div class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-textSecondary">
+            <i class="fas fa-search"></i>
+        </div>
+        <input type="text" id="customerSearch" class="bg-bgPrimary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full pl-10 p-2.5 transition" placeholder="Search customers by name, email, or gst...">
+    </div>
+    <div class="flex gap-2">
+        <button onclick="openAddModal()" class="text-white bg-accent hover:bg-accentHover focus:ring-4 focus:ring-accent/30 font-semibold tracking-wide rounded-lg text-sm px-5 py-2.5 transition shadow-lg shadow-accent/20 cursor-pointer">
+            <i class="fas fa-plus mr-2"></i> Add Customer
+        </button>
+        <!-- Fallback for mobile if modal experience is too crowded -->
+        <a href="{{ url_for('customers.add_customer') }}" class="text-textSecondary hover:text-textPrimary bg-bgPrimary border border-borderColor hover:bg-bgSecondary focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600 font-medium rounded-lg text-sm px-4 py-2.5 transition shadow-sm md:hidden cursor-pointer">
+            <i class="fas fa-external-link-alt"></i>
+        </a>
+    </div>
+</div>
+
+<div class="bg-bgPrimary rounded-xl shadow-sm border border-borderColor overflow-hidden relative">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left text-textSecondary" id="customersTable">
+            <thead class="text-xs text-textSecondary uppercase bg-bgSecondary border-b border-borderColor">
+                <tr>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Name</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">Contact</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider">GST / Tax ID</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider text-center w-24">Invoices</th>
+                    <th scope="col" class="px-6 py-4 font-bold tracking-wider text-right w-32">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for customer in customers %}
+                <tr class="customer-row bg-bgPrimary border-b border-borderColor hover:bg-bgSecondary transition-colors" data-search="{{ customer.name | lower }} {{ customer.email | lower }} {{ customer.gst_number | lower }}">
+                    <td class="px-6 py-4">
+                        <div class="font-bold text-textPrimary">{{ customer.name }}</div>
+                        <div class="text-xs text-textSecondary mt-0.5 truncate max-w-[200px]">{{ customer.address or 'No address provided' }}</div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="font-medium text-textPrimary">{{ customer.email }}</div>
+                        <div class="text-xs text-textSecondary mt-0.5">{{ customer.phone or 'No phone provided' }}</div>
+                    </td>
+                    <td class="px-6 py-4 font-medium">
+                        {{ customer.gst_number or '-' }}
+                    </td>
+                    <td class="px-6 py-4 text-center">
+                        <span class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-blue-900/40 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                            {{ customer.invoices|length }}
+                        </span>
+                    </td>
+                    <td class="px-6 py-4 text-right space-x-2 whitespace-nowrap">
+                        <button onclick="openEditModal({{ customer.id }})" class="font-medium text-blue-600 dark:text-blue-500 hover:underline px-2 py-1 rounded-md hover:bg-blue-50 dark:hover:bg-blue-900/20 transition cursor-pointer" title="Edit">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button onclick="deleteCustomer({{ customer.id }})" class="font-medium text-red-600 dark:text-red-500 hover:underline px-2 py-1 rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 transition cursor-pointer" title="Delete">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr id="emptyStateRow">
+                    <td colspan="5" class="px-6 py-16 text-center text-textSecondary">
+                        <div class="flex flex-col items-center justify-center">
+                            <i class="fas fa-users text-5xl mb-4 text-gray-300 dark:text-gray-600"></i>
+                            <p class="text-lg font-bold text-textPrimary">No customers found</p>
+                            <p class="text-sm mt-1 mb-6 max-w-sm mx-auto leading-relaxed">Add your first customer to start creating invoices and tracking revenue.</p>
+                            <button onclick="openAddModal()" class="px-5 py-2.5 bg-accent text-white font-medium rounded-lg hover:bg-accentHover shadow-md transition cursor-pointer">
+                                <i class="fas fa-plus mr-1"></i> Add Customer
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        
+        <!-- No Search Results Rendered Div -->
+        <div id="noResultsRow" class="hidden px-6 py-12 text-center text-textSecondary w-full bg-bgPrimary">
+            <div class="flex items-center justify-center flex-col">
+                <i class="fas fa-search text-3xl mb-3 text-gray-300 dark:text-gray-600"></i>
+                <p class="text-medium text-textPrimary font-semibold">No customers match your search.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Customer Modal -->
+<div id="addModal" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-[110] hidden w-full p-4 overflow-x-hidden overflow-y-auto bg-black bg-opacity-60 flex justify-center items-center backdrop-blur-sm transition-opacity">
+    <!-- Click outside to close wrapper -->
+    <div class="absolute inset-0" onclick="closeAddModal()"></div>
+    
+    <div class="relative w-full max-w-lg bg-bgPrimary rounded-2xl shadow-2xl border border-borderColor scale-100 transition-transform">
+        <div class="flex items-center justify-between p-5 border-b border-borderColor rounded-t">
+            <h3 class="text-lg font-bold text-textPrimary uppercase tracking-wide">
+                <i class="fas fa-user-plus mr-2 text-accent"></i> Add New Customer
+            </h3>
+            <button type="button" onclick="closeAddModal()" class="text-textSecondary bg-transparent hover:bg-bgSecondary rounded-lg text-sm p-1.5 inline-flex items-center transition cursor-pointer">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form id="addCustomerForm" onsubmit="submitAddCustomer(event)" class="p-6 space-y-5">
+            <div>
+                <label for="name" class="block mb-2 text-sm font-semibold text-textPrimary">Customer Name *</label>
+                <input type="text" name="name" id="name" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" required>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label for="email" class="block mb-2 text-sm font-semibold text-textPrimary">Email Address</label>
+                    <input type="email" name="email" id="email" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+                <div>
+                    <label for="phone" class="block mb-2 text-sm font-semibold text-textPrimary">Phone Number</label>
+                    <input type="text" name="phone" id="phone" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div class="sm:col-span-2">
+                    <label for="address" class="block mb-2 text-sm font-semibold text-textPrimary">Billing Address</label>
+                    <input type="text" name="address" id="address" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+                <!-- GST Extends across because sometimes it's an important specific field, putting it here fits well -->
+                <div class="sm:col-span-2">
+                    <label for="gst_number" class="block mb-2 text-sm font-semibold text-textPrimary">GST / Tax ID</label>
+                    <input type="text" name="gst_number" id="gst_number" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="Optional">
+                </div>
+            </div>
+            <div class="flex items-center justify-end space-x-3 pt-5 mt-6 border-t border-borderColor">
+                <button type="button" onclick="closeAddModal()" class="text-textPrimary bg-transparent border border-borderColor hover:bg-bgSecondary focus:ring-4 focus:outline-none focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 transition cursor-pointer">Cancel</button>
+                <button type="submit" class="text-white bg-accent hover:bg-accentHover focus:ring-4 focus:outline-none focus:ring-blue-300 font-semibold rounded-lg text-sm px-5 py-2.5 text-center transition shadow cursor-pointer">Save Customer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Customer Modal -->
+<div id="editModal" tabindex="-1" aria-hidden="true" class="fixed inset-0 z-[110] hidden w-full p-4 overflow-x-hidden overflow-y-auto bg-black bg-opacity-60 flex justify-center items-center backdrop-blur-sm transition-opacity">
+    <div class="absolute inset-0" onclick="closeEditModal()"></div>
+    
+    <div class="relative w-full max-w-lg bg-bgPrimary rounded-2xl shadow-2xl border border-borderColor">
+        <div class="flex items-center justify-between p-5 border-b border-borderColor rounded-t">
+            <h3 class="text-lg font-bold text-textPrimary uppercase tracking-wide">
+                <i class="fas fa-user-edit mr-2 text-blue-500"></i> Edit Customer
+            </h3>
+            <button type="button" onclick="closeEditModal()" class="text-textSecondary bg-transparent hover:bg-bgSecondary rounded-lg text-sm p-1.5 inline-flex items-center transition cursor-pointer">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <form id="editCustomerForm" onsubmit="submitEditCustomer(event)" class="p-6 space-y-5">
+            <input type="hidden" id="edit_id" name="id">
+            <div>
+                <label for="edit_name" class="block mb-2 text-sm font-semibold text-textPrimary">Customer Name *</label>
+                <input type="text" name="name" id="edit_name" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" required>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div>
+                    <label for="edit_email" class="block mb-2 text-sm font-semibold text-textPrimary">Email Address</label>
+                    <input type="email" name="email" id="edit_email" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+                <div>
+                    <label for="edit_phone" class="block mb-2 text-sm font-semibold text-textPrimary">Phone Number</label>
+                    <input type="text" name="phone" id="edit_phone" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 gap-5">
+                <div>
+                    <label for="edit_address" class="block mb-2 text-sm font-semibold text-textPrimary">Billing Address</label>
+                    <input type="text" name="address" id="edit_address" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition">
+                </div>
+                <div>
+                    <label for="edit_gst_number" class="block mb-2 text-sm font-semibold text-textPrimary">GST / Tax ID</label>
+                    <input type="text" name="gst_number" id="edit_gst_number" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="Optional">
+                </div>
+            </div>
+            <div class="flex items-center justify-end space-x-3 pt-5 mt-6 border-t border-borderColor">
+                <button type="button" onclick="closeEditModal()" class="text-textPrimary bg-transparent border border-borderColor hover:bg-bgSecondary focus:ring-4 focus:outline-none focus:ring-gray-200 font-medium rounded-lg text-sm px-5 py-2.5 transition cursor-pointer">Cancel</button>
+                <button type="submit" class="text-white bg-blue-600 hover:bg-blue-700 focus:ring-4 focus:outline-none focus:ring-blue-300 font-semibold rounded-lg text-sm px-5 py-2.5 text-center transition shadow cursor-pointer">Update Customer</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // Client-side real-time search filtering
+    document.getElementById('customerSearch').addEventListener('input', function(e) {
+        const searchTerm = e.target.value.toLowerCase().trim();
+        const rows = document.querySelectorAll('.customer-row');
+        let visibleCount = 0;
+        
+        rows.forEach(row => {
+            const searchableText = row.getAttribute('data-search');
+            if (searchableText.includes(searchTerm)) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        const noResults = document.getElementById('noResultsRow');
+        const emptyState = document.getElementById('emptyStateRow');
+        
+        if (emptyState) emptyState.style.display = 'none';
+        
+        if (visibleCount === 0 && rows.length > 0) {
+            noResults.style.display = 'flex';
+        } else {
+            noResults.style.display = 'none';
+        }
+    });
+
+    // Modal Control System
+    const addModal = document.getElementById('addModal');
+    const editModal = document.getElementById('editModal');
+    const addForm = document.getElementById('addCustomerForm');
+    const editForm = document.getElementById('editCustomerForm');
+
+    function openAddModal() {
+        addForm.reset();
+        addModal.classList.remove('hidden');
+    }
+
+    function closeAddModal() {
+        addModal.classList.add('hidden');
+    }
+
+    async function openEditModal(id) {
+        showLoading();
+        try {
+            const res = await fetch(`/customers/${id}/edit`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!res.ok) throw new Error("Failed to load customer data");
+            const data = await res.json();
+            
+            // Populate form fields
+            document.getElementById('edit_id').value = data.id;
+            document.getElementById('edit_name').value = data.name || '';
+            document.getElementById('edit_email').value = data.email || '';
+            document.getElementById('edit_phone').value = data.phone || '';
+            document.getElementById('edit_address').value = data.address || '';
+            document.getElementById('edit_gst_number').value = data.gst_number || '';
+            
+            editModal.classList.remove('hidden');
+        } catch (e) {
+            showToast(e.message, 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+
+    function closeEditModal() {
+        editModal.classList.add('hidden');
+    }
+
+    // Modal forms submission handling natively via JSON & AJAX
+    async function submitAddCustomer(e) {
+        e.preventDefault();
+        const formData = new FormData(addForm);
+        const jsonData = Object.fromEntries(formData.entries());
+        
+        closeAddModal();
+        showLoading();
+        
+        try {
+            const res = await fetch('{{ url_for("customers.add_customer") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(jsonData)
+            });
+            
+            const data = await res.json();
+            if (res.status === 201 || data.success) {
+                // Successfully created - reload will pick up flash if configured, or just natively refresh state
+                window.location.reload();
+            } else {
+                showToast(data.message || 'Error adding customer', 'error');
+                openAddModal();
+            }
+        } catch (e) {
+            showToast('Network error occurred. The customer might not have been added.', 'error');
+            openAddModal();
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function submitEditCustomer(e) {
+        e.preventDefault();
+        const id = document.getElementById('edit_id').value;
+        const formData = new FormData(editForm);
+        const jsonData = Object.fromEntries(formData.entries());
+        
+        closeEditModal();
+        showLoading();
+        
+        try {
+            const res = await fetch(`/customers/${id}/edit`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify(jsonData)
+            });
+            
+            const data = await res.json();
+            if (res.ok || data.success) {
+                window.location.reload();
+            } else {
+                showToast(data.message || 'Error updating customer', 'error');
+                openEditModal(id); // Reopen modal for correction
+            }
+        } catch (e) {
+            showToast('Network error occurred.', 'error');
+            openEditModal(id);
+        } finally {
+            hideLoading();
+        }
+    }
+
+    async function deleteCustomer(id) {
+        if (!confirm('Are you strictly sure you want to delete this customer? This action is permanent and cannot be undone.')) return;
+        
+        showLoading();
+        try {
+            const res = await fetch(`/customers/${id}/delete`, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            const data = await res.json();
+            if (res.ok || data.success) {
+                window.location.reload();
+            } else {
+                showToast(data.message || 'Error deleting customer', 'error');
+            }
+        } catch (e) {
+            showToast('Failed to connect to the server.', 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+</script>
+{% endblock %}

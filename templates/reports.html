@@ -1,0 +1,339 @@
+{% extends "base.html" %}
+{% set active_page = 'reports' %}
+
+{% block title %}Reports & Analytics - Invoice App{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+
+{% block content %}
+<!-- Year Selector Header -->
+<div class="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-bgPrimary p-5 rounded-2xl shadow-sm border border-borderColor">
+    <div>
+        <h2 class="text-lg font-bold text-textPrimary">Financial Overview</h2>
+        <p class="text-sm text-textSecondary mt-0.5">Revenue analysis and invoice statistics</p>
+    </div>
+    <div class="flex items-center gap-3">
+        <label class="text-sm font-semibold text-textSecondary uppercase tracking-wider">Year</label>
+        <select id="yearSelector" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm font-bold rounded-lg focus:ring-accent focus:border-accent px-4 py-2.5 transition cursor-pointer">
+            {% for yr in available_years %}
+            <option value="{{ yr }}" {% if yr == selected_year %}selected{% endif %}>{{ yr }}</option>
+            {% endfor %}
+        </select>
+        <div id="chartLoader" class="hidden">
+            <svg class="animate-spin h-5 w-5 text-accent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+            </svg>
+        </div>
+    </div>
+</div>
+
+<!-- Paid vs Pending Summary Cards -->
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mb-6">
+    <div class="bg-bgPrimary rounded-xl border border-borderColor shadow-sm p-5 flex items-center gap-4">
+        <div class="p-3 rounded-full bg-green-100 dark:bg-green-500/10 text-green-600 text-xl">
+            <i class="fas fa-check-circle"></i>
+        </div>
+        <div>
+            <p class="text-xs text-textSecondary uppercase tracking-wider font-semibold">Collected</p>
+            <p id="stat-paid" class="text-2xl font-black text-textPrimary">${{ "%.2f"|format(paid_total) }}</p>
+        </div>
+    </div>
+    <div class="bg-bgPrimary rounded-xl border border-borderColor shadow-sm p-5 flex items-center gap-4">
+        <div class="p-3 rounded-full bg-amber-100 dark:bg-amber-500/10 text-amber-600 text-xl">
+            <i class="fas fa-hourglass-half"></i>
+        </div>
+        <div>
+            <p class="text-xs text-textSecondary uppercase tracking-wider font-semibold">Outstanding</p>
+            <p id="stat-pending" class="text-2xl font-black text-textPrimary">${{ "%.2f"|format(pending_total) }}</p>
+        </div>
+    </div>
+    <div class="bg-bgPrimary rounded-xl border border-borderColor shadow-sm p-5 flex items-center gap-4">
+        <div class="p-3 rounded-full bg-blue-100 dark:bg-blue-500/10 text-blue-600 text-xl">
+            <i class="fas fa-file-invoice"></i>
+        </div>
+        <div>
+            <p class="text-xs text-textSecondary uppercase tracking-wider font-semibold">Total Invoices</p>
+            <p id="stat-total-inv" class="text-2xl font-black text-textPrimary">{{ status_data.values()|sum }}</p>
+        </div>
+    </div>
+    <div class="bg-bgPrimary rounded-xl border border-borderColor shadow-sm p-5 flex items-center gap-4">
+        <div class="p-3 rounded-full bg-teal-100 dark:bg-teal-500/10 text-teal-600 text-xl">
+            <i class="fas fa-percentage"></i>
+        </div>
+        <div>
+            <p class="text-xs text-textSecondary uppercase tracking-wider font-semibold">Collection Rate</p>
+            <p id="stat-rate" class="text-2xl font-black text-textPrimary">
+                {% set total_amt = paid_total + pending_total %}
+                {% if total_amt > 0 %}{{ "%.1f"|format(paid_total / total_amt * 100) }}%{% else %}—{% endif %}
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+    <!-- Monthly Revenue Bar Chart -->
+    <div class="xl:col-span-2 bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6">
+        <div class="flex items-center justify-between mb-5">
+            <div>
+                <h3 class="font-bold text-textPrimary text-base">Monthly Revenue</h3>
+                <p class="text-xs text-textSecondary mt-0.5">Paid invoices by month</p>
+            </div>
+            <span class="text-xs font-bold text-accent bg-accent/10 px-3 py-1 rounded-full" id="chart-year-badge">{{ selected_year }}</span>
+        </div>
+        <div class="relative" style="height: 280px;">
+            <canvas id="revenueChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Status Pie Chart -->
+    <div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6 flex flex-col">
+        <div class="mb-5">
+            <h3 class="font-bold text-textPrimary text-base">Invoice Status</h3>
+            <p class="text-xs text-textSecondary mt-0.5">Breakdown by current status</p>
+        </div>
+        <div class="relative flex-1 flex items-center justify-center" style="min-height: 220px;">
+            <canvas id="statusChart"></canvas>
+        </div>
+        <!-- Legend -->
+        <div id="statusLegend" class="mt-4 space-y-1.5"></div>
+    </div>
+</div>
+
+<!-- Top Customers Table -->
+<div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor overflow-hidden">
+    <div class="flex items-center justify-between p-5 border-b border-borderColor">
+        <div>
+            <h3 class="font-bold text-textPrimary text-base">Top Customers by Revenue</h3>
+            <p class="text-xs text-textSecondary mt-0.5">Based on paid invoices</p>
+        </div>
+        <span class="text-xs font-bold text-textSecondary bg-bgSecondary px-3 py-1 rounded-full border border-borderColor">Top 5</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm" id="topCustomersTable">
+            <thead class="text-xs text-textSecondary uppercase bg-bgSecondary border-b border-borderColor">
+                <tr>
+                    <th class="px-6 py-3 text-left font-bold tracking-wider">#</th>
+                    <th class="px-6 py-3 text-left font-bold tracking-wider">Customer</th>
+                    <th class="px-6 py-3 text-center font-bold tracking-wider">Invoices</th>
+                    <th class="px-6 py-3 text-right font-bold tracking-wider">Revenue</th>
+                    <th class="px-6 py-3 text-right font-bold tracking-wider">Share</th>
+                </tr>
+            </thead>
+            <tbody id="topCustomersBody">
+                {% set ns = namespace(total=0) %}
+                {% for c in top_customers %}{% set ns.total = ns.total + c.revenue %}{% endfor %}
+                {% for c in top_customers %}
+                <tr class="border-b border-borderColor hover:bg-bgSecondary transition-colors">
+                    <td class="px-6 py-4">
+                        <span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-black flex items-center justify-center">{{ loop.index }}</span>
+                    </td>
+                    <td class="px-6 py-4 font-bold text-textPrimary">{{ c.name }}</td>
+                    <td class="px-6 py-4 text-center text-textSecondary font-semibold">{{ c.invoice_count }}</td>
+                    <td class="px-6 py-4 text-right font-bold text-textPrimary">${{ "%.2f"|format(c.revenue) }}</td>
+                    <td class="px-6 py-4 text-right">
+                        {% if ns.total > 0 %}
+                        <div class="flex items-center justify-end gap-2">
+                            <div class="w-20 bg-bgSecondary rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-accent h-1.5 rounded-full" style="width: {{ "%.0f"|format(c.revenue / ns.total * 100) }}%"></div>
+                            </div>
+                            <span class="text-xs font-bold text-textSecondary w-10 text-right">{{ "%.1f"|format(c.revenue / ns.total * 100) }}%</span>
+                        </div>
+                        {% else %}—{% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="5" class="px-6 py-16 text-center text-textSecondary">
+                        <div class="flex flex-col items-center">
+                            <i class="fas fa-users text-5xl mb-4 text-gray-300 dark:text-gray-600"></i>
+                            <p class="font-semibold text-textPrimary">No paid invoices yet for {{ selected_year }}</p>
+                            <p class="text-sm mt-1">Issue and mark invoices as paid to see customer rankings.</p>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<script>
+// ── Theming helpers ─────────────────────────────────────────────────────────
+const isDark = () => document.documentElement.classList.contains('dark');
+const gridColor  = () => isDark() ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+const textColor  = () => isDark() ? '#9ca3af' : '#6b7280';
+
+// ── Initial data injected from Jinja ────────────────────────────────────────
+let monthLabels    = {{ month_labels | tojson }};
+let monthlyRevenue = {{ monthly_revenue | tojson }};
+let statusData     = {{ status_data | tojson }};
+
+// ── Bar Chart ────────────────────────────────────────────────────────────────
+const barCtx = document.getElementById('revenueChart').getContext('2d');
+const gradient = barCtx.createLinearGradient(0, 0, 0, 280);
+gradient.addColorStop(0, 'rgba(99,102,241,0.85)');
+gradient.addColorStop(1, 'rgba(99,102,241,0.1)');
+
+const revenueChart = new Chart(barCtx, {
+    type: 'bar',
+    data: {
+        labels: monthLabels,
+        datasets: [{
+            label: 'Revenue ($)',
+            data: monthlyRevenue,
+            backgroundColor: gradient,
+            borderColor: 'rgba(99,102,241,1)',
+            borderWidth: 2,
+            borderRadius: 8,
+            borderSkipped: false,
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                callbacks: {
+                    label: ctx => ` $${ctx.raw.toFixed(2)}`
+                }
+            }
+        },
+        scales: {
+            x: { grid: { color: gridColor() }, ticks: { color: textColor() } },
+            y: {
+                grid: { color: gridColor() },
+                ticks: {
+                    color: textColor(),
+                    callback: val => '$' + val.toLocaleString()
+                },
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// ── Pie / Doughnut Chart ─────────────────────────────────────────────────────
+const statusColors = {
+    Paid:    '#22c55e',
+    Draft:   '#94a3b8',
+    Sent:    '#3b82f6',
+    Overdue: '#ef4444',
+};
+
+function buildStatusChart(data) {
+    const labels = Object.keys(data);
+    const values = Object.values(data);
+    const colors = labels.map(l => statusColors[l] || '#a78bfa');
+    return { labels, values, colors };
+}
+
+const pieCtx = document.getElementById('statusChart').getContext('2d');
+let { labels: pieLabels, values: pieValues, colors: pieColors } = buildStatusChart(statusData);
+
+const statusChart = new Chart(pieCtx, {
+    type: 'doughnut',
+    data: {
+        labels: pieLabels,
+        datasets: [{ data: pieValues, backgroundColor: pieColors, borderWidth: 2, borderColor: isDark() ? '#1f2937' : '#ffffff', hoverOffset: 8 }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '68%',
+        plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}` } }
+        }
+    }
+});
+
+function renderLegend(labels, values, colors) {
+    const el = document.getElementById('statusLegend');
+    el.innerHTML = labels.map((l, i) => `
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" style="background:${colors[i]}"></span>
+                <span class="text-sm font-semibold text-textPrimary">${l}</span>
+            </div>
+            <span class="text-sm font-bold text-textSecondary">${values[i]}</span>
+        </div>`).join('');
+}
+renderLegend(pieLabels, pieValues, pieColors);
+
+// ── AJAX Year Selector ───────────────────────────────────────────────────────
+document.getElementById('yearSelector').addEventListener('change', async function () {
+    const year = this.value;
+    // Update URL without reload
+    const url = new URL(window.location);
+    url.searchParams.set('year', year);
+    window.history.pushState({}, '', url);
+
+    document.getElementById('chartLoader').classList.remove('hidden');
+
+    try {
+        const res  = await fetch(`/reports/data?year=${year}`);
+        const data = await res.json();
+
+        // Update badge
+        document.getElementById('chart-year-badge').textContent = year;
+
+        // Update summary cards
+        document.getElementById('stat-paid').textContent    = `$${data.paid_total.toFixed(2)}`;
+        document.getElementById('stat-pending').textContent = `$${data.pending_total.toFixed(2)}`;
+        const totalInv = Object.values(data.status_data).reduce((a, b) => a + b, 0);
+        document.getElementById('stat-total-inv').textContent = totalInv;
+        const totalAmt = data.paid_total + data.pending_total;
+        document.getElementById('stat-rate').textContent =
+            totalAmt > 0 ? `${(data.paid_total / totalAmt * 100).toFixed(1)}%` : '—';
+
+        // Update bar chart
+        revenueChart.data.datasets[0].data = data.monthly_revenue;
+        revenueChart.update('active');
+
+        // Update pie chart
+        const { labels, values, colors } = buildStatusChart(data.status_data);
+        statusChart.data.labels = labels;
+        statusChart.data.datasets[0].data   = values;
+        statusChart.data.datasets[0].backgroundColor = colors;
+        statusChart.update('active');
+        renderLegend(labels, values, colors);
+
+        // Rebuild top customers table
+        const tbody = document.getElementById('topCustomersBody');
+        if (!data.top_customers.length) {
+            tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-16 text-center text-textSecondary">
+                <div class="flex flex-col items-center">
+                    <i class="fas fa-users text-5xl mb-4 text-gray-300 dark:text-gray-600"></i>
+                    <p class="font-semibold">No paid invoices for ${year}</p>
+                </div></td></tr>`;
+        } else {
+            const totalRev = data.top_customers.reduce((s, c) => s + c.revenue, 0);
+            tbody.innerHTML = data.top_customers.map((c, i) => {
+                const share = totalRev > 0 ? (c.revenue / totalRev * 100).toFixed(1) : 0;
+                return `<tr class="border-b border-borderColor hover:bg-bgSecondary transition-colors">
+                    <td class="px-6 py-4"><span class="w-7 h-7 rounded-full bg-accent text-white text-xs font-black flex items-center justify-center">${i+1}</span></td>
+                    <td class="px-6 py-4 font-bold text-textPrimary">${c.name}</td>
+                    <td class="px-6 py-4 text-center text-textSecondary font-semibold">${c.invoice_count}</td>
+                    <td class="px-6 py-4 text-right font-bold text-textPrimary">$${c.revenue.toFixed(2)}</td>
+                    <td class="px-6 py-4 text-right">
+                        <div class="flex items-center justify-end gap-2">
+                            <div class="w-20 bg-bgSecondary rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-accent h-1.5 rounded-full" style="width:${share}%"></div>
+                            </div>
+                            <span class="text-xs font-bold text-textSecondary w-10 text-right">${share}%</span>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+    } catch (e) {
+        console.error('Failed to fetch report data:', e);
+    } finally {
+        document.getElementById('chartLoader').classList.add('hidden');
+    }
+});
+</script>
+{% endblock %}

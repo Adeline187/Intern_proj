@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% set active_page = 'dashboard' %}
+
+{% block title %}Dashboard - Invoice App{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+{% if overdue_count and overdue_count > 0 %}
+<div class="mb-6 bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl shadow-sm flex items-center justify-between dark:bg-red-900/20 dark:border-red-500">
+    <div class="flex items-center">
+        <div class="flex-shrink-0">
+            <i class="fas fa-exclamation-triangle text-red-500 text-xl"></i>
+        </div>
+        <div class="ml-3">
+            <p class="text-sm font-bold text-red-800 dark:text-red-400">
+                Action Required: You have {{ overdue_count }} overdue invoice{% if overdue_count > 1 %}s{% endif %}.
+            </p>
+        </div>
+    </div>
+    <div>
+        <a href="{{ url_for('invoices.overdue_invoices') }}" class="text-sm font-bold text-red-600 hover:text-red-500 dark:text-red-400 dark:hover:text-red-300 tracking-wide underline transition">View Overdue &rarr;</a>
+    </div>
+</div>
+{% endif %}
+<div class="grid grid-cols-1 gap-6 mb-8 md:grid-cols-2 xl:grid-cols-4">
+    <!-- Stat Cards -->
+    <div class="flex items-center p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor transition-all hover:shadow-md">
+        <div class="p-4 mr-4 text-green-600 bg-green-100 dark:bg-green-500/10 rounded-full">
+            <i class="fas fa-dollar-sign w-7 h-7 flex items-center justify-center text-2xl"></i>
+        </div>
+        <div>
+            <p class="mb-1 text-sm font-medium text-textSecondary uppercase tracking-wider">Total Revenue</p>
+            <p class="text-3xl font-bold text-textPrimary dark:text-white" data-countup="{{ total_revenue }}">$0.00</p>
+        </div>
+    </div>
+    
+    <div class="flex items-center p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor transition-all hover:shadow-md">
+        <div class="p-4 mr-4 text-blue-600 bg-blue-100 dark:bg-blue-500/10 rounded-full">
+            <i class="fas fa-file-invoice w-7 h-7 flex items-center justify-center text-2xl"></i>
+        </div>
+        <div>
+            <p class="mb-1 text-sm font-medium text-textSecondary uppercase tracking-wider">Total Invoices</p>
+            <p class="text-3xl font-bold text-textPrimary dark:text-white" data-countup="{{ total_invoices }}">0</p>
+        </div>
+    </div>
+    
+    <div class="flex items-center p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor transition-all hover:shadow-md">
+        <div class="p-4 mr-4 text-teal-600 bg-teal-100 dark:bg-teal-500/10 rounded-full">
+            <i class="fas fa-check-circle w-7 h-7 flex items-center justify-center text-2xl"></i>
+        </div>
+        <div>
+            <p class="mb-1 text-sm font-medium text-textSecondary uppercase tracking-wider">Paid Invoices</p>
+            <p class="text-3xl font-bold text-textPrimary dark:text-white" data-countup="{{ paid_invoices }}">0</p>
+        </div>
+    </div>
+    
+    <div class="flex items-center p-6 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor transition-all hover:shadow-md">
+        <div class="p-4 mr-4 text-amber-600 bg-amber-100 dark:bg-amber-500/10 rounded-full">
+            <i class="fas fa-clock w-7 h-7 flex items-center justify-center text-2xl"></i>
+        </div>
+        <div>
+            <p class="mb-1 text-sm font-medium text-textSecondary uppercase tracking-wider">Pending</p>
+            <p class="text-3xl font-bold text-textPrimary dark:text-white" data-countup="{{ pending_invoices }}">0</p>
+        </div>
+    </div>
+</div>
+
+<!-- Revenue Summary & Recent Invoices -->
+<div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+    <div class="xl:col-span-2 bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor flex flex-col">
+        <div class="flex items-center justify-between p-6 border-b border-borderColor">
+            <h2 class="text-lg font-bold text-textPrimary tracking-wide">Recent Invoices</h2>
+            <a href="#" class="text-sm font-medium px-4 py-2 bg-bgSecondary text-textPrimary rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition">View All</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left text-textSecondary">
+                <thead class="text-xs text-textSecondary uppercase bg-gray-50 dark:bg-gray-800/80 border-b border-borderColor">
+                    <tr>
+                        <th scope="col" class="px-6 py-4 font-semibold tracking-wider">Invoice ID</th>
+                        <th scope="col" class="px-6 py-4 font-semibold tracking-wider">Customer</th>
+                        <th scope="col" class="px-6 py-4 font-semibold tracking-wider">Date</th>
+                        <th scope="col" class="px-6 py-4 font-semibold tracking-wider w-32 text-right">Amount</th>
+                        <th scope="col" class="px-6 py-4 font-semibold tracking-wider w-32 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invoice in recent_invoices %}
+                    <tr class="bg-white dark:bg-gray-800 border-b border-borderColor hover:bg-bgSecondary transition-colors">
+                        <th scope="row" class="px-6 py-4 font-semibold text-textPrimary whitespace-nowrap">
+                            {{ invoice.invoice_number }}
+                        </th>
+                        <td class="px-6 py-4">
+                            <div class="font-medium text-textPrimary">{{ invoice.customer.name if invoice.customer else 'Unknown Customer' }}</div>
+                            <div class="text-xs opacity-75">{{ invoice.customer.email if invoice.customer else '' }}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            {{ invoice.issue_date.strftime('%b %d, %Y') if invoice.issue_date else '' }}
+                        </td>
+                        <td class="px-6 py-4 font-bold text-textPrimary text-right">
+                            ${{ "%.2f"|format(invoice.total) }}
+                        </td>
+                        <td class="px-6 py-4 text-center">
+                            {% if invoice.status == 'Paid' %}
+                                <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-green-500/20 dark:text-green-400 border border-green-200 dark:border-green-800/50">Paid</span>
+                            {% elif invoice.status == 'Draft' %}
+                                <span class="bg-gray-100 text-gray-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-600">Draft</span>
+                            {% elif invoice.status == 'Sent' %}
+                                <span class="bg-blue-100 text-blue-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-blue-500/20 dark:text-blue-400 border border-blue-200 dark:border-blue-800/50">Sent</span>
+                            {% elif invoice.status == 'Overdue' %}
+                                <span class="bg-red-100 text-red-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-red-500/20 dark:text-red-400 border border-red-200 dark:border-red-800/50">Overdue</span>
+                            {% else %}
+                                <span class="bg-gray-100 text-gray-800 text-xs font-bold px-3 py-1 rounded-full dark:bg-gray-700 dark:text-gray-300">{{ invoice.status }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-textSecondary">
+                            <div class="flex flex-col items-center justify-center">
+                                <i class="fas fa-inbox text-5xl mb-4 text-gray-300 dark:text-gray-600"></i>
+                                <p class="text-lg font-medium">No invoices found yet</p>
+                                <p class="text-sm mt-1 mb-4">Create your first invoice to populate this dashboard.</p>
+                                <a href="#" class="px-4 py-2 bg-accent text-white rounded-lg hover:bg-accentHover shadow">Create Invoice</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <!-- Revenue Summary Sidebar -->
+    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-borderColor flex flex-col h-full">
+        <div class="p-6 border-b border-borderColor">
+            <h2 class="text-lg font-bold text-textPrimary tracking-wide">Revenue Summary</h2>
+        </div>
+        <div class="p-6 flex-1 flex flex-col space-y-6">
+            <div class="flex justify-between items-center pb-5 border-b border-borderColor">
+                <div class="flex items-center">
+                    <div class="w-3 h-3 rounded-full bg-green-500 mr-3 shadow-sm"></div>
+                    <div>
+                        <p class="text-sm font-medium text-textPrimary">Collected</p>
+                        <p class="text-xs text-textSecondary">Total paid revenue</p>
+                    </div>
+                </div>
+                <span class="font-bold text-textPrimary text-lg" data-countup="{{ total_revenue }}">$0.00</span>
+            </div>
+            
+            <div class="flex justify-between items-center pb-5 border-b border-borderColor">
+                <div class="flex items-center">
+                    <div class="w-3 h-3 rounded-full bg-amber-500 mr-3 shadow-sm"></div>
+                    <div>
+                        <p class="text-sm font-medium text-textPrimary">Uncollected</p>
+                        <p class="text-xs text-textSecondary">Drafts, Sent, or Overdue</p>
+                    </div>
+                </div>
+                <span class="font-bold text-textPrimary text-lg" data-countup="{{ pending_revenue }}">$0.00</span>
+            </div>
+
+            <div class="mt-auto pt-6">
+                <a href="#" class="w-full justify-center flex items-center text-white bg-accent hover:bg-accentHover transition-colors shadow-lg shadow-accent/20 font-semibold rounded-xl text-sm px-5 py-3.5">
+                    <i class="fas fa-plus mr-2"></i> Create New Invoice
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Count-up animation
+    document.addEventListener("DOMContentLoaded", () => {
+        const elements = document.querySelectorAll('[data-countup]');
+        
+        elements.forEach(el => {
+            const target = parseFloat(el.getAttribute('data-countup')) || 0;
+            const isCurrency = el.textContent.includes('$');
+            const duration = 1200; // ms
+            const frames = Math.max(Math.floor(duration / 16), 1);
+            let step = target / frames;
+            let current = 0;
+            
+            const formatter = new Intl.NumberFormat('en-US', {
+                style: isCurrency ? 'currency' : 'decimal',
+                currency: 'USD',
+                minimumFractionDigits: isCurrency ? 2 : 0,
+                maximumFractionDigits: isCurrency ? 2 : 0
+            });
+            
+            if (target === 0) {
+                el.textContent = formatter.format(0);
+                return;
+            }
+
+            const timer = setInterval(() => {
+                current += step;
+                if (current >= target) {
+                    current = target;
+                    clearInterval(timer);
+                    el.textContent = formatter.format(target);
+                } else {
+                    el.textContent = formatter.format(current);
+                }
+            }, 16); // roughly 60fps
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% set active_page = 'invoices' %}
+
+{% block title %}Invoice #{{ invoice.invoice_number }} - Invoice App{% endblock %}
+{% block page_title %}Invoice Details{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto pb-12">
+    <!-- Top Action Context Bar -->
+    <div class="flex flex-col md:flex-row justify-between items-center bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-4 mb-6">
+        <div class="flex items-center space-x-4 mb-4 md:mb-0">
+            <a href="{{ url_for('invoices.list_invoices') }}" class="text-textSecondary hover:text-textPrimary transition px-3 py-2 rounded-lg hover:bg-bgSecondary font-bold text-sm flex items-center">
+                <i class="fas fa-arrow-left mr-2"></i> Back to Ledger
+            </a>
+            
+            <div class="h-6 w-px bg-borderColor hidden sm:block"></div>
+            
+            <!-- Contextual Status Badge -->
+            {% if invoice.status == 'Paid' %}
+                <span class="bg-green-100 text-green-800 text-xs font-black px-3 py-1 rounded-full border border-green-200 uppercase tracking-widest hidden sm:flex"><i class="fas fa-check mr-1"></i> Paid</span>
+            {% elif invoice.status == 'Overdue' %}
+                <span class="bg-red-100 text-red-800 text-xs font-black px-3 py-1 rounded-full border border-red-200 uppercase tracking-widest hidden sm:flex"><i class="fas fa-exclamation-circle mr-1"></i> Overdue</span>
+            {% else %}
+                <span class="bg-gray-100 text-gray-800 text-xs font-black px-3 py-1 rounded-full border border-gray-200 uppercase tracking-widest hidden sm:flex">{{ invoice.status }}</span>
+            {% endif %}
+        </div>
+        
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ url_for('invoices.edit_invoice', id=invoice.id) }}" class="text-textPrimary bg-bgSecondary border border-borderColor hover:bg-gray-200 dark:hover:bg-gray-700 font-bold rounded-lg text-sm px-5 py-2.5 transition flex items-center shadow-sm">
+                <i class="fas fa-edit mr-2"></i> Edit
+            </a>
+            {% if invoice.status != 'Paid' %}
+            <button onclick="toggleViewStatus({{ invoice.id }})" class="text-green-700 bg-green-100 border border-green-300 hover:bg-green-200 font-bold rounded-lg text-sm px-5 py-2.5 transition flex items-center shadow-sm">
+                <i class="fas fa-check-circle mr-2"></i> Mark as Paid
+            </button>
+            {% endif %}
+            <!-- WeasyPrint Native Generation Hook -->
+            <a href="{{ url_for('invoices.download_pdf', id=invoice.id) }}" class="text-white bg-accent hover:bg-accentHover font-bold rounded-lg text-sm px-6 py-2.5 transition flex items-center shadow-lg shadow-accent/20">
+                <i class="fas fa-file-pdf mr-2"></i> Download PDF
+            </a>
+        </div>
+    </div>
+
+    <!-- Interactive Printable Canvas Frame -->
+    <div class="bg-white dark:bg-[#1e1e24] rounded-xl shadow-2xl shadow-black/5 dark:shadow-black/20 border border-gray-200 dark:border-gray-800 p-8 md:p-14 transition-all" id="invoice-paper">
+        
+        <!-- Document Meta Header -->
+        <div class="flex flex-col md:flex-row justify-between mb-14 border-b border-gray-200 dark:border-gray-800 pb-10">
+            <div class="mb-8 md:mb-0">
+                <h1 class="text-4xl md:text-5xl font-black text-gray-900 dark:text-white uppercase tracking-tighter mb-2">Invoice</h1>
+                <p class="text-xl font-bold text-gray-500 dark:text-gray-400">#{{ invoice.invoice_number }}</p>
+                <div class="mt-4 flex items-center">
+                    <div class="w-12 h-1.5 bg-accent rounded"></div>
+                </div>
+            </div>
+            
+            <div class="text-left md:text-right">
+                <h2 class="text-2xl font-black text-gray-900 dark:text-white leading-tight mb-1">{{ current_user.business_name or 'My Business' }}</h2>
+                <p class="text-sm font-bold text-gray-600 dark:text-gray-400">{{ current_user.email }}</p>
+            </div>
+        </div>
+
+        <!-- Relationship Grid Alignment -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mb-14">
+            <!-- Customer Billed Context -->
+            <div class="bg-gray-50 dark:bg-black/20 p-6 rounded-2xl border border-gray-100 dark:border-gray-800/50">
+                <h3 class="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-4">Billed To</h3>
+                <p class="text-lg font-black text-gray-900 dark:text-white">{{ invoice.customer.name }}</p>
+                {% if invoice.customer.address %}
+                <p class="text-sm text-gray-600 dark:text-gray-400 mt-2 font-medium whitespace-pre-line">{{ invoice.customer.address }}</p>
+                {% endif %}
+                <div class="mt-3 text-sm font-medium text-gray-600 dark:text-gray-400">
+                    {% if invoice.customer.email %}<p><i class="fas fa-envelope mr-2 text-gray-400 w-4 text-center"></i> {{ invoice.customer.email }}</p>{% endif %}
+                    {% if invoice.customer.phone %}<p class="mt-1"><i class="fas fa-phone mr-2 text-gray-400 w-4 text-center"></i> {{ invoice.customer.phone }}</p>{% endif %}
+                </div>
+                {% if invoice.customer.gst_number %}
+                <div class="mt-4 inline-block bg-white dark:bg-gray-800 px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 shadow-sm">
+                    TAX/GST: {{ invoice.customer.gst_number }}
+                </div>
+                {% endif %}
+            </div>
+            
+            <!-- Ledger Dates Mechanism -->
+            <div class="flex flex-col justify-center space-y-8 md:pl-10">
+                <div>
+                    <h3 class="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-1">Date of Issue</h3>
+                    <p class="text-xl font-black text-gray-900 dark:text-white">{{ invoice.issue_date.strftime('%B %d, %Y') }}</p>
+                </div>
+                <div>
+                    <h3 class="text-xs font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-1">Due Date</h3>
+                    <p class="text-xl font-black {% if invoice.status == 'Overdue' %}text-red-500 dark:text-red-400{% else %}text-gray-900 dark:text-white{% endif %}">{{ invoice.due_date.strftime('%B %d, %Y') }}</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Rendered Line Items Table Frame -->
+        <div class="mb-8">
+            <div class="border-b-2 border-gray-900 dark:border-gray-700 flex pb-4 mb-2">
+                <div class="flex-1 font-black text-gray-900 dark:text-gray-300 uppercase tracking-widest text-xs">Description</div>
+                <div class="w-24 text-center font-black text-gray-900 dark:text-gray-300 uppercase tracking-widest text-xs hidden sm:block">Qty</div>
+                <div class="w-32 text-right font-black text-gray-900 dark:text-gray-300 uppercase tracking-widest text-xs hidden sm:block">Unit Price</div>
+                <div class="w-32 text-right font-black text-gray-900 dark:text-gray-300 uppercase tracking-widest text-xs">Amount</div>
+            </div>
+            
+            <div class="divide-y divide-gray-100 dark:divide-gray-800/50">
+                {% for item in invoice.items %}
+                <div class="flex py-5 text-sm">
+                    <div class="flex-1 pr-4">
+                        <p class="font-bold text-gray-900 dark:text-gray-100 text-base">{{ item.description }}</p>
+                        <!-- Mobile explicit layout -->
+                        <div class="sm:hidden mt-1.5 text-xs text-gray-500 font-bold">
+                            {{ item.quantity }} x ${{ "%.2f"|format(item.unit_price) }}
+                        </div>
+                    </div>
+                    <div class="w-24 text-center text-gray-700 dark:text-gray-400 hidden sm:block font-medium text-base">{{ item.quantity }}</div>
+                    <div class="w-32 text-right text-gray-700 dark:text-gray-400 hidden sm:block font-medium text-base">${{ "%.2f"|format(item.unit_price) }}</div>
+                    <div class="w-32 text-right font-black text-gray-900 dark:text-white text-base">${{ "%.2f"|format(item.amount) }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Readonly Native Calculation Components -->
+        <div class="flex justify-end pt-6 mb-12">
+            <div class="w-full sm:w-1/2 lg:w-2/5 space-y-4">
+                <div class="flex justify-between text-sm font-bold text-gray-600 dark:text-gray-400">
+                    <span>Subtotal</span>
+                    <span class="text-gray-900 dark:text-gray-100">${{ "%.2f"|format(invoice.subtotal) }}</span>
+                </div>
+                {% if invoice.tax_rate > 0 %}
+                    {% if invoice.gst_type == 'cgst_sgst' %}
+                    <div class="flex justify-between text-sm font-bold text-gray-600 dark:text-gray-400">
+                        <span>CGST ({{ "%.1f"|format(invoice.tax_rate / 2) }}%)</span>
+                        <span class="text-gray-900 dark:text-gray-100">${{ "%.2f"|format(invoice.tax_amount / 2) }}</span>
+                    </div>
+                    <div class="flex justify-between text-sm font-bold text-gray-600 dark:text-gray-400">
+                        <span>SGST ({{ "%.1f"|format(invoice.tax_rate / 2) }}%)</span>
+                        <span class="text-gray-900 dark:text-gray-100">${{ "%.2f"|format(invoice.tax_amount / 2) }}</span>
+                    </div>
+                    {% else %}
+                    <div class="flex justify-between text-sm font-bold text-gray-600 dark:text-gray-400">
+                        <span>IGST ({{ "%.1f"|format(invoice.tax_rate) }}%)</span>
+                        <span class="text-gray-900 dark:text-gray-100">${{ "%.2f"|format(invoice.tax_amount) }}</span>
+                    </div>
+                    {% endif %}
+                {% endif %}
+                <div class="flex justify-between border-t-2 border-gray-900 dark:border-gray-700 pt-4 mt-2 text-2xl font-black text-gray-900 dark:text-white">
+                    <span class="uppercase tracking-widest text-sm self-center text-gray-400 dark:text-gray-500 font-black">Grand Total</span>
+                    <span class="text-accent">${{ "%.2f"|format(invoice.total) }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ancillary External Notes -->
+        {% if invoice.notes %}
+        <div class="border-t border-gray-200 dark:border-gray-800 pt-10 mt-14 text-sm text-gray-600 dark:text-gray-400">
+            <h4 class="font-black text-gray-400 dark:text-gray-500 uppercase tracking-widest mb-3 text-xs"><i class="fas fa-file-alt mr-2"></i> Document Notes</h4>
+            <p class="whitespace-pre-line leading-relaxed font-semibold">{{ invoice.notes }}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    // Localized GUI mutator specifically for details view maintaining context globally
+    async function toggleViewStatus(id) {
+        showLoading();
+        try {
+            const res = await fetch(`/invoices/${id}/status`, {
+                method: 'POST',
+                headers: { 'Accept': 'application/json' }
+            });
+            const data = await res.json();
+            if (res.ok && data.success) {
+                window.location.reload();
+            } else {
+                showToast(data.message, 'error');
+            }
+        } catch (e) {
+            showToast('Network fault encountered communicating with server', 'error');
+        } finally {
+            hideLoading();
+        }
+    }
+</script>
+{% endblock %}

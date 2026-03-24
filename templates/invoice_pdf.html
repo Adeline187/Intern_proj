@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice {{ invoice.invoice_number }}</title>
+    <style>
+        /* Professional precise inline CSS architecture optimized for WeasyPrint PDF layout engine */
+        @page {
+            size: A4;
+            margin: 2cm;
+        }
+        body {
+            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            color: #1a1a1a;
+            line-height: 1.5;
+            margin: 0;
+            padding: 0;
+        }
+        .header {
+            width: 100%;
+            margin-bottom: 40px;
+            border-bottom: 2px solid #222;
+            padding-bottom: 20px;
+        }
+        .header table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .header td {
+            vertical-align: top;
+        }
+        .company-name {
+            font-size: 28px;
+            font-weight: bold;
+            color: #000;
+            margin: 0 0 5px 0;
+        }
+        .company-details {
+            font-size: 14px;
+            color: #666;
+            margin: 0;
+        }
+        .invoice-title {
+            font-size: 40px;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #000;
+            margin: 0 0 10px 0;
+            text-align: right;
+            letter-spacing: -1px;
+        }
+        .invoice-meta {
+            text-align: right;
+            font-size: 14px;
+            color: #444;
+        }
+        .invoice-meta strong {
+            color: #222;
+            width: 120px;
+            display: inline-block;
+        }
+        .billed-to {
+            margin-bottom: 50px;
+        }
+        .billed-to h3 {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #888;
+            margin: 0 0 10px 0;
+            letter-spacing: 1px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+            display: inline-block;
+        }
+        .customer-name {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 5px 0;
+            color: #000;
+        }
+        .customer-details {
+            font-size: 14px;
+            color: #555;
+            margin: 0;
+            line-height: 1.6;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+        .items-table th {
+            border-bottom: 2px solid #222;
+            padding: 12px 10px 12px 0;
+            text-transform: uppercase;
+            font-size: 12px;
+            color: #444;
+            text-align: left;
+            font-weight: bold;
+        }
+        .items-table th.text-right {
+            text-align: right;
+            padding: 12px 0 12px 10px;
+        }
+        .items-table th.text-center {
+            text-align: center;
+        }
+        .items-table td {
+            border-bottom: 1px solid #eee;
+            padding: 15px 10px 15px 0;
+            font-size: 14px;
+            color: #333;
+        }
+        .items-table td.text-right {
+            text-align: right;
+            padding: 15px 0 15px 10px;
+        }
+        .items-table td.text-center {
+            text-align: center;
+        }
+        .item-desc {
+            font-weight: bold;
+            color: #111;
+            margin: 0;
+        }
+        .summary-box {
+            width: 100%;
+            margin-bottom: 50px;
+        }
+        .summary-table {
+            width: 45%;
+            float: right;
+            border-collapse: collapse;
+        }
+        .summary-table th, .summary-table td {
+            padding: 10px 0;
+            font-size: 14px;
+            text-align: right;
+        }
+        .summary-table th {
+            color: #666;
+            font-weight: normal;
+            padding-right: 20px;
+        }
+        .summary-table td {
+            color: #111;
+            font-weight: bold;
+            width: 120px;
+        }
+        .summary-table tr.total-row th, .summary-table tr.total-row td {
+            border-top: 2px solid #222;
+            font-size: 20px;
+            font-weight: bold;
+            color: #000;
+            padding-top: 15px;
+            margin-top: 5px;
+        }
+        .summary-table tr.total-row th {
+            text-transform: uppercase;
+            font-size: 14px;
+            vertical-align: bottom;
+        }
+        .clearfix::after {
+            content: "";
+            clear: both;
+            display: table;
+        }
+        .footer {
+            margin-top: 60px;
+            border-top: 1px solid #ddd;
+            padding-top: 30px;
+        }
+        .notes-title {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #888;
+            margin: 0 0 10px 0;
+            letter-spacing: 1px;
+        }
+        .notes-text {
+            font-size: 13px;
+            color: #444;
+            margin: 0;
+            white-space: pre-line;
+            line-height: 1.6;
+        }
+        .thank-you {
+            text-align: center;
+            margin-top: 50px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #000;
+        }
+        .status-badge {
+            display: inline-block;
+            margin-top: 15px;
+            padding: 6px 12px;
+            font-size: 12px;
+            font-weight: bold;
+            text-transform: uppercase;
+            border: 2px solid #ccc;
+            color: #666;
+            border-radius: 4px;
+            letter-spacing: 1px;
+        }
+        .status-paid {
+            border-color: #28a745;
+            color: #28a745;
+        }
+        .status-overdue {
+            border-color: #dc3545;
+            color: #dc3545;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <table>
+            <tr>
+                <!-- Left Context: Business Meta Architecture -->
+                <td style="width: 50%;">
+                    <h1 class="company-name">{{ current_user.business_name or 'My Business' }}</h1>
+                    <p class="company-details">{{ current_user.email }}</p>
+                </td>
+                <!-- Right Context: Invoice Identification Metadata -->
+                <td style="width: 50%;">
+                    <h2 class="invoice-title">Invoice</h2>
+                    <div class="invoice-meta">
+                        <strong>Invoice No:</strong> {{ invoice.invoice_number }}<br>
+                        <strong>Issue Date:</strong> {{ invoice.issue_date.strftime('%B %d, %Y') }}<br>
+                        <strong>Due Date:</strong> <span class="{% if invoice.status == 'Overdue' %}status-overdue{% endif %}">{{ invoice.due_date.strftime('%B %d, %Y') }}</span><br>
+                        
+                        <div class="status-badge {% if invoice.status == 'Paid' %}status-paid{% elif invoice.status == 'Overdue' %}status-overdue{% endif %}">
+                            STATUS: {{ invoice.status }}
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Receiver Relationship Document -->
+    <div class="billed-to">
+        <h3>Billed To</h3>
+        <p class="customer-name">{{ invoice.customer.name }}</p>
+        <p class="customer-details">
+            {% if invoice.customer.address %}{{ invoice.customer.address }}<br>{% endif %}
+            {% if invoice.customer.email %}{{ invoice.customer.email }}<br>{% endif %}
+            {% if invoice.customer.phone %}{{ invoice.customer.phone }}<br>{% endif %}
+            {% if invoice.customer.gst_number %}<strong style="color: #222;">GST/TAX ID:</strong> {{ invoice.customer.gst_number }}{% endif %}
+        </p>
+    </div>
+
+    <!-- Primary Document Line Items Ledger -->
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Description</th>
+                <th class="text-center w-qty">Qty</th>
+                <th class="text-right w-price">Unit Price</th>
+                <th class="text-right w-amount">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in invoice.items %}
+            <tr>
+                <td><p class="item-desc">{{ item.description }}</p></td>
+                <td class="text-center">{{ item.quantity }}</td>
+                <td class="text-right">${{ "%.2f"|format(item.unit_price) }}</td>
+                <td class="text-right">${{ "%.2f"|format(item.amount) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Calculated Summarizations Layout -->
+    <div class="summary-box clearfix">
+        <table class="summary-table">
+            <tr>
+                <th>Subtotal</th>
+                <td>${{ "%.2f"|format(invoice.subtotal) }}</td>
+            </tr>
+            {% if invoice.tax_rate > 0 %}
+                {% if invoice.gst_type == 'cgst_sgst' %}
+                <tr>
+                    <th>CGST ({{ "%.1f"|format(invoice.tax_rate / 2) }}%)</th>
+                    <td>${{ "%.2f"|format(invoice.tax_amount / 2) }}</td>
+                </tr>
+                <tr>
+                    <th>SGST ({{ "%.1f"|format(invoice.tax_rate / 2) }}%)</th>
+                    <td>${{ "%.2f"|format(invoice.tax_amount / 2) }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <th>IGST ({{ "%.1f"|format(invoice.tax_rate) }}%)</th>
+                    <td>${{ "%.2f"|format(invoice.tax_amount) }}</td>
+                </tr>
+                {% endif %}
+            {% endif %}
+            <tr class="total-row">
+                <th>Total Balance</th>
+                <td>${{ "%.2f"|format(invoice.total) }}</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Footer Documentation Context -->
+    <div class="footer">
+        {% if invoice.notes %}
+        <h4 class="notes-title">Notes / Payment Terms</h4>
+        <p class="notes-text">{{ invoice.notes }}</p>
+        {% endif %}
+        
+        <p class="thank-you">Thank you for your business!</p>
+    </div>
+
+</body>
+</html>

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% set active_page = 'customers' %}
+
+{% block title %}Add Customer - Invoice App{% endblock %}
+{% block page_title %}Add Customer{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-bgPrimary rounded-2xl shadow-sm border border-borderColor p-6 md:p-8">
+        <div class="border-b border-borderColor pb-4 mb-6">
+            <h2 class="text-xl font-bold text-textPrimary tracking-wide uppercase flex items-center">
+                <i class="fas fa-user-plus mr-3 text-accent text-lg"></i> Customer Details
+            </h2>
+        </div>
+        
+        <!-- Standard HTML form fallback mechanism relying on flash redirects -->
+        <form action="{{ url_for('customers.add_customer') }}" method="POST" class="space-y-6 block">
+            <div>
+                <label for="name" class="block mb-2 text-sm font-semibold text-textPrimary">Customer Name *</label>
+                <input type="text" name="name" id="name" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="Acme Corp" required>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label for="email" class="block mb-2 text-sm font-semibold text-textPrimary">Email Address</label>
+                    <input type="email" name="email" id="email" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="billing@acme.com">
+                </div>
+                <div>
+                    <label for="phone" class="block mb-2 text-sm font-semibold text-textPrimary">Phone Number</label>
+                    <input type="text" name="phone" id="phone" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="(555) 123-4567">
+                </div>
+            </div>
+            
+            <div>
+                <label for="address" class="block mb-2 text-sm font-semibold text-textPrimary">Billing Address</label>
+                <input type="text" name="address" id="address" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="123 Example St, City, ST 12345">
+            </div>
+            
+            <div>
+                <label for="gst_number" class="block mb-2 text-sm font-semibold text-textPrimary">GST / Tax ID</label>
+                <input type="text" name="gst_number" id="gst_number" class="bg-bgSecondary border border-borderColor text-textPrimary text-sm rounded-lg focus:ring-accent focus:border-accent block w-full p-2.5 transition" placeholder="Optional">
+            </div>
+            
+            <div class="flex items-center space-x-4 pt-4 mt-8 border-t border-borderColor">
+                <button type="submit" class="text-white bg-accent hover:bg-accentHover focus:ring-4 focus:outline-none focus:ring-blue-300 font-bold tracking-wide rounded-lg text-sm px-6 py-3 text-center shadow transition cursor-pointer">
+                    Save Customer
+                </button>
+                <a href="{{ url_for('customers.list_customers') }}" class="text-textSecondary bg-bgPrimary border border-borderColor hover:bg-bgSecondary focus:ring-4 focus:outline-none focus:ring-gray-200 font-semibold rounded-lg text-sm px-6 py-3 transition cursor-pointer text-center">
+                    Cancel
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
